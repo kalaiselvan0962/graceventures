@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rampur Kheda Smart Microgrid</title>
+<meta name="claude:search" content="Live solar microgrid simulator for four houses with daily electricity limits, battery, phone alerts for overuse, unused power and shortage. Connects to an Arduino or ESP32 model with LEDs and a 9V battery over USB serial. Student science project dashboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6f1;--card:#fff;--tx:#18241c;--mu:#5d6b61;--bd:#dde3d9;--ac:#e8a100;--ok:#1f9d55;--wn:#d98200;--dn:#d33a2f;--bl:#2563eb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1511;--card:#18211b;--tx:#e8efe9;--mu:#98a79c;--bd:#2a362d;--ac:#f5b82e;--ok:#3ecf7a;--wn:#f0a030;--dn:#ff6a5c;--bl:#6b9bff}}
+:root[data-theme="dark"]{--bg:#0f1511;--card:#18211b;--tx:#e8efe9;--mu:#98a79c;--bd:#2a362d;--ac:#f5b82e;--ok:#3ecf7a;--wn:#f0a030;--dn:#ff6a5c;--bl:#6b9bff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:16px 18px 6px}
+h1{margin:0;font-size:22px}h1 span{color:var(--ac)}
+.sub{color:var(--mu);font-size:13px}
+main{padding:10px 14px 30px;display:grid;gap:14px;max-width:1200px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
+.card h2{margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--mu)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:9px;padding:7px 11px;cursor:pointer}
+button.on{background:var(--ac);color:#1a1300;border-color:var(--ac);font-weight:600}
+button.dn{background:var(--dn);color:#fff;border-color:var(--dn)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat b{display:block;font-size:24px}.stat small{color:var(--mu)}
+.meter{height:10px;background:var(--bd);border-radius:6px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .25s}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.house h3{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+.led{width:16px;height:16px;border-radius:50%;background:#555;display:inline-block;box-shadow:0 0 0 2px var(--bd)}
+.led.on{background:#ffd23f;box-shadow:0 0 12px 4px #ffd23fa0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{font-size:13px;padding:5px 9px;border-radius:20px}
+.chip.on{background:var(--ok);color:#fff;border-color:var(--ok)}
+.tag{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--bd)}
+.tag.warn{background:var(--wn);color:#1a1000}.tag.over{background:var(--dn);color:#fff}.tag.ok{background:var(--ok);color:#fff}
+.two{display:grid;gap:14px;grid-template-columns:1.5fr 1fr}
+@media(max-width:820px){.two{grid-template-columns:1fr}}
+canvas{width:100%;height:190px;display:block}
+.phone{max-width:300px;margin:auto;border:6px solid #222;border-radius:30px;background:var(--bg);padding:12px 10px;min-height:420px}
+.phone .nt{background:var(--card);border-left:5px solid var(--bl);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px}
+.nt.warn{border-color:var(--wn)}.nt.danger{border-color:var(--dn)}.nt.good{border-color:var(--ok)}
+.nt small{color:var(--mu);display:block}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}.tabs button{padding:4px 8px;font-size:12px}
+#toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:9;max-width:92vw;padding:10px 16px;border-radius:12px;color:#fff;font-weight:600;display:none;box-shadow:0 6px 20px #0006}
+pre{overflow-x:auto;background:var(--bg);padding:10px;border-radius:8px;font-size:12px}
+.hw{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.batt{width:70px;height:34px;border:3px solid var(--tx);border-radius:5px;position:relative;overflow:hidden}
+.batt i{position:absolute;left:0;top:0;bottom:0;background:var(--ok);width:0}
+.mu{color:var(--mu);font-size:13px}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<header>
+<h1>⚡ Rampur Kheda <span>Smart Microgrid</span></h1>
+<div class="sub">Baddies Vetri Kalagam · HCL Jigsaw Grand Finale · live twin of our cardboard solar model</div>
+</header>
+<main>
+<section class="card">
+<div class="bar">
+<button id="play" class="on">⏸ Pause</button>
+<select id="speed"><option value="1">Speed 1×</option><option value="2">Speed 2×</option><option value="4">Speed 4×</option></select>
+<button id="sun" class="on">☀️ Sunny</button><button id="cloud">☁️ Cloudy</button>
+<button id="enf">🔒 Auto-cut at limit: OFF</button>
+<button id="rst">↺ Reset day</button>
+<span class="mu" id="clock" style="margin-left:auto;font-size:18px;color:var(--tx);font-weight:700"></span>
+</div>
+<div class="bar" style="margin-top:8px"><span class="mu">Presentation demos:</span>
+<button id="d1">Overload the Flour Mill</button><button id="d2">Cloudy evening shortage</button><button id="d3">Unused power reminder</button></div>
+</section>
+
+<section class="card stats">
+<div class="stat"><small>Solar now</small><b id="sSol">0</b></div>
+<div class="stat"><small>Village load</small><b id="sLoad">0</b></div>
+<div class="stat"><small>Battery (9V bank)</small><b id="sBat">0%</b><div class="meter"><i id="mBat"></i></div></div>
+<div class="stat"><small>Solar made today</small><b id="sGen">0</b></div>
+<div class="stat"><small>Grid status</small><b id="sSt">OK</b></div>
+</section>
+
+<section class="grid" id="houses"></section>
+
+<section class="two">
+<div class="card"><h2>Solar vs village demand today</h2><canvas id="cv" width="700" height="190"></canvas>
+<div class="mu"><span style="color:var(--ac)">■</span> solar &nbsp; <span style="color:var(--bl)">■</span> demand (kW)</div></div>
+<div class="card"><h2>Villager’s phone</h2>
+<div class="tabs" id="tabs"></div>
+<div class="bar" style="margin-bottom:6px"><button id="perm">🔔 Enable real phone notifications</button></div>
+<div class="phone"><b id="phTitle"></b><div class="mu" id="phSub"></div><div class="meter" style="margin-top:6px"><i id="phBar"></i></div><div id="phList"></div></div></div>
+</section>
+
+<section class="card"><h2>Connect the cardboard model</h2>
+<div class="hw">
+<div><div class="mu">Model LEDs (houses 1–4)</div><div id="hwled" class="bar" style="margin-top:6px"></div></div>
+<div><div class="mu">9V battery</div><div class="batt" style="margin-top:6px"><i id="hwb"></i></div><small id="hwv" class="mu">—</small></div>
+<div><div class="mu">Solar panel</div><b id="hws">—</b></div>
+<div><button id="conn">🔌 Connect Arduino / ESP32 (USB)</button><br><label class="mu"><input type="checkbox" id="usehw"> Use real battery &amp; panel voltage</label><div class="mu" id="hwmsg" style="margin-top:4px">Not connected – the on-screen model above mirrors what the real LEDs will do.</div></div>
+</div>
+<details style="margin-top:10px"><summary>Arduino code for the model (click to copy idea)</summary>
+<pre>const int LED[4]={2,3,4,5}; const int BUZ=6;
+void setup(){Serial.begin(9600);
+  for(int i=0;i&lt;4;i++)pinMode(LED[i],OUTPUT);pinMode(BUZ,OUTPUT);}
+void loop(){
+  while(Serial.available()){String s=Serial.readStringUntil('\n');
+    if(s[0]=='H')digitalWrite(LED[s[1]-'1'],s[3]=='1');   // H1=1 → house 1 LED on
+    if(s[0]=='A')tone(BUZ,1000,400);}                      // alert buzzer
+  float sol=analogRead(A0)*5.0/1023*2;  // panel → 2:1 divider → A0
+  float bat=analogRead(A1)*5.0/1023*2;  // 9V battery → 2:1 divider → A1
+  Serial.print("S=");Serial.print(sol);Serial.print(",B=");Serial.println(bat);
+  delay(500);}</pre>
+<div class="mu">Each house LED goes through a 220 Ω resistor to GND. Always use the 2:1 resistor divider (two equal resistors) so 9 V never reaches the Arduino pin directly. Web Serial works in Chrome or Edge on a laptop.</div></details>
+</section>
+<div class="mu">Scaled model: 4 houses stand in for the 50-household microgrid (45 kW array, 262 kWh battery). Limits are each house’s fair daily share of solar energy.</div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const H=[
+{n:"Sharma Home",ic:"🏠",lim:1.5,ap:[["LED lights",40],["Ceiling fan",60],["TV",80],["Phone charger",10]]},
+{n:"Kumar Home",ic:"🏡",lim:3,ap:[["LED lights",40],["Fan",60],["Water pump",750],["Phone charger",10]]},
+{n:"Village Shop",ic:"🏪",lim:3,ap:[["Shop fridge",150],["Lights",60],["Fan",60],["Drinks cooler",200]]},
+{n:"Flour Mill",ic:"🏭",lim:6,ap:[["Flour mill",1500],["Milk chiller",400],["Lights",40]]}];
+const PEAK=3.5,CAP=12;
+let S={t:6,day:1,batt:7,cloud:1,speed:1,run:true,enf:false,sel:0,gen:0,hw:null,ser:null,wr:null,hwOn:false,low:false,sol:[],load:[],shortage:false};
+H.forEach(h=>{h.on=h.ap.map((a,i)=>i<2);h.used=0;h.notes=[];h.f={};h.last=null;h.unread=0});
+H.forEach(h=>h.trip=false);
+const clock=t=>{const m=Math.floor(t*60);return String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
+function build(){
+$("#houses").innerHTML=H.map((h,i)=>`<div class="card house"><h3><span>${h.ic} ${h.n}</span><span class="led" id="led${i}"></span></h3>
+<div class="mu">Daily limit: ${h.lim} kWh</div>
+<div class="bar" style="justify-content:space-between;margin:6px 0 3px"><b id="u${i}">0.00 kWh</b><span class="tag ok" id="tg${i}">OK</span></div>
+<div class="meter"><i id="b${i}"></i></div>
+<div class="chips">${h.ap.map((a,j)=>`<button class="chip" id="c${i}_${j}" onclick="tog(${i},${j})">${a[0]} · ${a[1]}W</button>`).join("")}</div>
+<div class="mu" id="p${i}"></div><button id="rb${i}" style="display:none;margin-top:6px" onclick="reset(${i})">Reset breaker</button></div>`).join("");
+$("#tabs").innerHTML=H.map((h,i)=>`<button id="tb${i}" onclick="sel(${i})">${h.ic} ${h.n.split(" ")[0]}</button>`).join("");
+$("#hwled").innerHTML=H.map((h,i)=>`<span class="led" id="hl${i}"></span><small class="mu">H${i+1}</small>`).join("");
+}
+function tog(i,j){H[i].on[j]=!H[i].on[j];draw()}
+function reset(i){H[i].trip=false;draw()}
+function sel(i){S.sel=i;H[i].unread=0;draw()}
+function pw(h){return h.trip?0:h.ap.reduce((s,a,j)=>s+(h.on[j]?a[1]:0),0)/1000}
+function sunNow(){
+if(S.hwOn&&S.hw)return PEAK*Math.min(1,S.hw.s/6);
+const t=S.t;if(t<6||t>18)return 0;return PEAK*Math.pow(Math.sin(Math.PI*(t-6)/12),1.2)*S.cloud}
+function push(i,lvl,msg){
+if(i==="all"){H.forEach((h,k)=>push(k,lvl,msg));return}
+const h=H[i];h.notes.unshift({t:clock(S.t),lvl,msg});h.notes=h.notes.slice(0,12);
+if(i!==S.sel)h.unread++;
+if(i===S.sel){toast(h.n+": "+msg,lvl);native(h.n,msg);if(navigator.vibrate)try{navigator.vibrate([200,100,200])}catch(e){}}
+if(lvl!=="good")send("A"+(i+1)+"=1")}
+function once(i,k,fn){if(!H[i].f[k]){H[i].f[k]=1;fn()}}
+function toast(m,l){const e=$("#toast");e.textContent=m;e.style.background=l==="danger"?"var(--dn)":l==="warn"?"var(--wn)":"var(--ok)";e.style.display="block";clearTimeout(toast.k);toast.k=setTimeout(()=>e.style.display="none",3500)}
+function native(t,b){try{if(window.Notification&&Notification.permission==="granted")new Notification("⚡ "+t,{body:b})}catch(e){}}
+function step(){
+const dt=0.1*S.speed;let sol=sunNow(),load=0;
+H.forEach(h=>load+=pw(h));
+let ratio=1;
+if(sol>=load){let sur=(sol-load)*dt*0.9;S.batt=Math.min(CAP,S.batt+sur)}
+else{const def=load-sol,fromB=Math.min(def,S.batt/dt);S.batt-=fromB*dt;const sf=def-fromB;ratio=sf>0.001?(load-sf)/load:1}
+if(S.hwOn&&S.hw)S.batt=Math.max(0,Math.min(1,(S.hw.b-6.5)/2.5))*CAP;
+S.gen+=sol*dt;
+const bp=S.batt/CAP;
+S.shortage=ratio<1;
+H.forEach((h,i)=>{
+h.used+=pw(h)*ratio*dt;const pc=h.used/h.lim;
+if(pc>=0.8)once(i,"w",()=>push(i,"warn","⚠️ You have used 80% of today’s solar limit ("+h.used.toFixed(1)+" of "+h.lim+" kWh). Switch off heavy appliances."));
+if(pc>=1)once(i,"o",()=>push(i,"danger","🚨 EXCESS USE! You crossed your daily limit of "+h.lim+" kWh. This takes power from your neighbours."));
+if(pc>=1&&S.enf&&!h.trip){h.trip=true;push(i,"danger","⛔ Breaker tripped. Power cut until tomorrow or committee reset.")}
+if(S.t>=17&&S.t<20&&pc<0.4)once(i,"u",()=>push(i,"good","💡 Only "+h.used.toFixed(1)+" of "+h.lim+" kWh used. "+(h.lim-h.used).toFixed(1)+" kWh of solar power is still yours for tonight!"));
+if(S.t>10&&S.t<15&&bp>0.97&&sol>load+0.3&&pc<0.7)once(i,"s",()=>push(i,"good","☀️ Battery is full and sun is strong – free time to run your "+(h.ap.reduce((a,b)=>b[1]>a[1]?b:a)[0]).toLowerCase()+" now."))});
+if(bp<0.2&&!S.low){S.low=true;push("all","danger","🔋 POWER SHORTAGE: battery at "+Math.round(bp*100)+"%. Please use only lights and fans.")}
+if(bp>0.4)S.low=false;
+if(S.shortage&&!S.bo){S.bo=1;push("all","danger","⛔ Brown-out: demand is higher than supply. Reduce usage now.")}
+if(!S.shortage)S.bo=0;
+S.sol.push([S.t,sol]);S.load.push([S.t,load]);
+S.t+=dt;
+if(S.t>=24){
+H.forEach((h,i)=>push(i,h.used>h.lim?"warn":"good","📊 Day "+S.day+" summary: you used "+h.used.toFixed(2)+" of "+h.lim+" kWh."));
+S.t-=24;S.day++;S.sol=[];S.load=[];S.gen=0;H.forEach(h=>{h.used=0;h.f={};h.trip=false})}
+draw()}
+function draw(){
+let sol=sunNow(),load=0;H.forEach(h=>load+=pw(h));
+$("#clock").textContent="Day "+S.day+" · "+clock(S.t);
+$("#sSol").textContent=sol.toFixed(2)+" kW";$("#sLoad").textContent=load.toFixed(2)+" kW";
+const bp=Math.round(S.batt/CAP*100);$("#sBat").textContent=bp+"%";
+const mb=$("#mBat");mb.style.width=bp+"%";mb.style.background=bp<20?"var(--dn)":bp<40?"var(--wn)":"var(--ok)";
+$("#sGen").textContent=S.gen.toFixed(1)+" kWh";
+const st=$("#sSt");st.textContent=S.shortage?"SHORTAGE":bp<20?"LOW BATTERY":"OK";st.style.color=S.shortage||bp<20?"var(--dn)":"var(--ok)";
+H.forEach((h,i)=>{
+const pc=h.used/h.lim;
+$("#u"+i).textContent=h.used.toFixed(2)+" kWh";
+const b=$("#b"+i);b.style.width=Math.min(100,pc*100)+"%";b.style.background=pc>=1?"var(--dn)":pc>=.8?"var(--wn)":"var(--ok)";
+const tg=$("#tg"+i);tg.className="tag "+(pc>=1?"over":pc>=.8?"warn":"ok");tg.textContent=h.trip?"CUT OFF":pc>=1?"OVER LIMIT":pc>=.8?"NEAR LIMIT":Math.round(pc*100)+"% used";
+h.ap.forEach((a,j)=>$("#c"+i+"_"+j).classList.toggle("on",h.on[j]&&!h.trip));
+$("#p"+i).textContent="Drawing "+(pw(h)*1000).toFixed(0)+" W";
+$("#rb"+i).style.display=h.trip?"inline-block":"none";
+const lit=!h.trip&&pw(h)>0&&!S.shortage;
+$("#led"+i).classList.toggle("on",lit);$("#hl"+i).classList.toggle("on",lit);
+if(h.last!==lit){h.last=lit;send("H"+(i+1)+"="+(lit?1:0))}
+$("#tb"+i).className=S.sel===i?"on":"";$("#tb"+i).textContent=h.ic+" "+h.n.split(" ")[0]+(h.unread?" ("+h.unread+")":"")});
+const h=H[S.sel];
+$("#phTitle").textContent=h.ic+" "+h.n;$("#phSub").textContent="Today: "+h.used.toFixed(2)+" / "+h.lim+" kWh";
+const pb=$("#phBar");pb.style.width=Math.min(100,h.used/h.lim*100)+"%";pb.style.background=h.used>=h.lim?"var(--dn)":h.used>=.8*h.lim?"var(--wn)":"var(--ok)";
+$("#phList").innerHTML=h.notes.length?h.notes.map(n=>`<div class="nt ${n.lvl}"><small>${n.t}</small>${n.msg}</div>`).join(""):'<div class="mu" style="margin-top:12px">No alerts yet – you are within your limit.</div>';
+const hb=$("#hwb");hb.style.width=bp+"%";hb.style.background=bp<20?"var(--dn)":"var(--ok)";
+$("#hwv").textContent=S.hw?S.hw.b.toFixed(2)+" V (live)":(6.5+bp/100*2.5).toFixed(2)+" V (simulated)";
+$("#hws").textContent=S.hw?S.hw.s.toFixed(2)+" V (live)":(sol/PEAK*6).toFixed(2)+" V (simulated)";
+chart()}
+function chart(){
+const c=$("#cv"),x=c.getContext("2d"),w=c.width,h=c.height,cs=getComputedStyle(document.documentElement);
+x.clearRect(0,0,w,h);x.strokeStyle=cs.getPropertyValue("--bd");x.fillStyle=cs.getPropertyValue("--mu");x.font="12px sans-serif";
+for(let k=0;k<=24;k+=6){const X=k/24*(w-30)+25;x.beginPath();x.moveTo(X,5);x.lineTo(X,h-18);x.stroke();x.fillText(k+":00",X-12,h-4)}
+const mx=Math.max(4,...S.load.map(p=>p[1]),...S.sol.map(p=>p[1]))*1.1;
+const line=(a,col)=>{x.strokeStyle=col;x.lineWidth=2.5;x.beginPath();a.forEach(([t,v],i)=>{const X=t/24*(w-30)+25,Y=h-18-v/mx*(h-26);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke()};
+line(S.sol,cs.getPropertyValue("--ac"));line(S.load,cs.getPropertyValue("--bl"))}
+async function send(s){if(!S.wr)return;try{await S.wr.write(new TextEncoder().encode(s+"\n"))}catch(e){}}
+async function connect(){
+if(!("serial" in navigator)){$("#hwmsg").textContent="Web Serial isn’t available here. Open this page in Chrome/Edge on a laptop (download the file and open it if the preview blocks USB).";return}
+try{const p=await navigator.serial.requestPort();await p.open({baudRate:9600});S.ser=p;S.wr=p.writable.getWriter();
+$("#hwmsg").textContent="✅ Model connected – LEDs follow the houses.";H.forEach(h=>h.last=null);
+const rd=p.readable.pipeThrough(new TextDecoderStream()).getReader();let buf="";
+(async()=>{for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;let k;while((k=buf.indexOf("\n"))>=0){const l=buf.slice(0,k);buf=buf.slice(k+1);const m=l.match(/S=([\d.]+),B=([\d.]+)/);if(m)S.hw={s:+m[1],b:+m[2]}}}})()}
+catch(e){$("#hwmsg").textContent="Could not connect: "+e.message}}
+$("#conn").onclick=connect;
+$("#usehw").onchange=e=>{S.hwOn=e.target.checked};
+$("#perm").onclick=async()=>{try{const r=await Notification.requestPermission();$("#perm").textContent=r==="granted"?"🔔 Phone notifications ON":"🔕 Blocked by browser"}catch(e){$("#perm").textContent="Not supported here"}};
+$("#play").onclick=()=>{S.run=!S.run;$("#play").textContent=S.run?"⏸ Pause":"▶ Play";$("#play").classList.toggle("on",S.run)};
+$("#speed").onchange=e=>S.speed=+e.target.value;
+$("#sun").onclick=()=>{S.cloud=1;$("#sun").classList.add("on");$("#cloud").classList.remove("on");draw()};
+$("#cloud").onclick=()=>{S.cloud=0.25;$("#cloud").classList.add("on");$("#sun").classList.remove("on");draw()};
+$("#enf").onclick=()=>{S.enf=!S.enf;$("#enf").textContent="🔒 Auto-cut at limit: "+(S.enf?"ON":"OFF");$("#enf").classList.toggle("on",S.enf)};
+$("#rst").onclick=()=>{S.t=6;S.day=1;S.gen=0;S.batt=7;S.sol=[];S.load=[];S.low=false;H.forEach(h=>{h.used=0;h.f={};h.trip=false;h.notes=[];h.unread=0;h.on=h.ap.map((a,i)=>i<2)});draw()};
+$("#d1").onclick=()=>{S.t=9;S.speed=4;$("#speed").value="4";S.run=true;H[3].on=[true,true,true];H[3].used=H[3].lim*0.7;sel(3)};
+$("#d2").onclick=()=>{S.t=17;S.speed=2;$("#speed").value="2";S.batt=2.8;$("#cloud").click();H.forEach(h=>h.on=h.ap.map(()=>true));};
+$("#d3").onclick=()=>{S.t=16.8;S.speed=2;$("#speed").value="2";S.run=true;$("#sun").click();H.forEach(h=>{h.used=h.lim*0.1;h.f={};h.on=h.ap.map(()=>false)});sel(0)};
+build();draw();setInterval(()=>{if(S.run)step()},250);
+</script>
+</body>
+</html>
